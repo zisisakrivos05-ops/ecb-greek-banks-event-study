@@ -16,18 +16,22 @@ BANKS = {"EUROB.AT": "Eurobank", "TPEIR.AT": "Piraeus", "ETE.AT": "National Bank
 MARKET = "GD.AT"
 PORTFOLIO = "BANKS"
 MAIN_WINDOW = "(-1,1)"
+MIN_COVERAGE = 0.95          # banks with shorter price histories are left out of the portfolio
+MIN_EVENTS = 3               # smallest group reported in the summary tables
 
 
 def add_bank_portfolio(returns: pd.DataFrame, banks: list[str]) -> pd.DataFrame:
     """Equal-weighted portfolio of the banks (daily rebalanced), as an extra 'asset'."""
     out = returns.copy()
-    out[PORTFOLIO] = returns[banks].mean(axis=1, skipna=False)
+    out[PORTFOLIO] = returns[banks].mean(axis=1)
     return out
 
 
 def summary_table(cars: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for (asset, window, decision), g in cars.groupby(["asset", "window", "decision"]):
+        if len(g) < MIN_EVENTS:
+            continue
         t, b, s = t_test(g["car"]), bmp_test(g["scar"]), sign_test(g["car"])
         rows.append({"asset": asset, "window": window, "decision": decision, "n": len(g),
                      "mean_car_pct": g["car"].mean() * 100, "median_car_pct": g["car"].median() * 100,
@@ -56,7 +60,9 @@ def run(prices_path: Path, events_path: Path, out_dir: Path) -> dict:
     banks = [b for b in BANKS if b in prices.columns]
     if MARKET not in prices.columns or len(banks) < 2:
         raise ValueError(f"Price file needs {MARKET} and at least two of {list(BANKS)}.")
-    returns = add_bank_portfolio(log_returns(prices), banks)
+    coverage = prices[banks].notna().mean()
+    core = [b for b in banks if coverage[b] >= MIN_COVERAGE]
+    returns = add_bank_portfolio(log_returns(prices), core)
     events = load_events(events_path)
     events = events[events["date"] <= returns.index[-1]]
     assets = [*banks, PORTFOLIO]
@@ -80,6 +86,9 @@ def run(prices_path: Path, events_path: Path, out_dir: Path) -> dict:
         "sample": {"start": str(returns.index[0].date()), "end": str(returns.index[-1].date()),
                    "trading_days": len(returns), "events_used": int(port["event_date"].nunique()),
                    "events_by_type": port["decision"].value_counts().to_dict()},
+        "portfolio_banks": core,
+        "price_coverage": coverage.round(3).to_dict(),
+        "events_per_asset": es.cars[es.cars["window"] == MAIN_WINDOW].groupby("asset").size().to_dict(),
         "mean_beta": betas.round(3).to_dict(),
         "regression_all": {"intercept": reg.coef[0], "slope_per_bp": reg.coef[1], "slope_p": reg.p[1],
                            "r2": reg.r2, "n": reg.n},
@@ -101,6 +110,9 @@ def write_markdown(summ: pd.DataFrame, result: dict, path: Path) -> None:
         "",
         "Abnormal returns from the market model estimated on days -260 to -11 against the Athens "
         "General Index, excluding the windows of other ECB decisions. p-values: * 10%, ** 5%, *** 1%.",
+        "",
+        "Bank portfolio: equal-weighted " + ", ".join(BANKS[b] for b in result["portfolio_banks"]) + ". "
+        f"Groups with fewer than {MIN_EVENTS} events are not reported.",
         "",
     ]
     names = {**BANKS, PORTFOLIO: "Equal-weighted bank portfolio"}
