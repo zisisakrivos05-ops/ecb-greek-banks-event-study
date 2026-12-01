@@ -1,0 +1,52 @@
+{
+  "sample": {
+    "start": "2021-01-05",
+    "end": "2026-12-01",
+    "trading_days": 1468,
+    "events_used": 39,
+    "events_by_type": {
+      "hold": 19,
+      "hike": 12,
+      "cut": 8
+    }
+  },
+  "portfolio_banks": [
+    "EUROB.AT",
+    "TPEIR.AT",
+    "ETE.AT"
+  ],
+  "price_coverage": {
+    "EUROB.AT": 1.0,
+    "TPEIR.AT": 0.999,
+    "ETE.AT": 1.0,
+    "ALPHA.AT": 0.241
+  },
+  "events_per_asset": {
+    "ALPHA.AT": 3,
+    "BANKS": 39,
+    "ETE.AT": 39,
+    "EUROB.AT": 39,
+    "TPEIR.AT": 38
+  },
+  "mean_beta": {
+    "ALPHA.AT": 1.7,
+    "BANKS": 1.579,
+    "ETE.AT": 1.51,
+    "EUROB.AT": 1.458,
+    "TPEIR.AT": 1.772
+  },
+  "regression_all": {
+    "intercept": 0.0001398840053565092,
+    "slope_per_bp": 0.0001598138080127874,
+    "slope_p": 0.22397995413217078,
+    "r2": 0.07068345807566268,
+    "n": 39
+  },
+  "regression_moves_only": {
+    "intercept": 0.00170976906689331,
+    "slope_per_bp": 0.00014411495739741938,
+    "slope_p": 0.2653705261004479,
+    "r2": 0.09555078718090804,
+    "n": 20
+  }
+}
