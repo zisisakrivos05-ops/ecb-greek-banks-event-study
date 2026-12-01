@@ -1,0 +1,35 @@
+name: Reproduce results
+
+# Downloads fresh prices from Yahoo Finance, re-runs the whole analysis and commits
+# data/prices.csv and results/ back to the repository. Run it from the Actions tab.
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "First price date"
+        default: "2021-01-01"
+
+permissions:
+  contents: write
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -e ".[data]"
+      - name: Download prices
+        run: python scripts/download_prices.py --start "${{ inputs.start }}"
+      - name: Run the event study
+        run: python -m ecb_event_study
+      - name: Commit data and results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/prices.csv results/
+          git diff --cached --quiet || git commit -m "Update prices and results (automated run)"
+          git push
