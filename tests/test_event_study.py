@@ -25,7 +25,7 @@ def synthetic_returns(effect: float, seed: int = 0) -> tuple[pd.DataFrame, pd.Da
     idx = pd.bdate_range("2021-01-04", "2026-11-30")
     m = rng.normal(0.0003, 0.012, len(idx))
     r = pd.DataFrame({"GD.AT": m}, index=idx)
-    for i, bank in enumerate(["EUROB.AT", "TPEIR.AT", "ETE.AT", "ALPHA.AT"]):
+    for bank in ["EUROB.AT", "TPEIR.AT", "ETE.AT", "ALPHA.AT"]:
         r[bank] = 0.0002 + 1.3 * m + rng.normal(0, 0.02, len(idx))
     events = load_events(EVENTS)
     hikes = idx.searchsorted(events.loc[events["decision"] == "hike", "date"])
@@ -119,3 +119,15 @@ def test_full_pipeline(tmp_path):
     assert (tmp_path / "out" / "report.md").read_text().count("| Equal-weighted bank portfolio |") == 12
     for f in ("car_paths_banks.png", "car_by_event.png", "car_vs_rate_change.png"):
         assert (tmp_path / "out" / "figures" / f).is_file()
+
+
+def test_short_history_bank_is_left_out_of_portfolio(tmp_path):
+    r, _ = synthetic_returns(effect=0.0)
+    prices = np.exp(r.cumsum()) * 10
+    prices.iloc[: int(len(prices) * 0.75), prices.columns.get_loc("ALPHA.AT")] = np.nan
+    prices.index.name = "date"
+    prices.to_csv(tmp_path / "prices.csv")
+    result = run(tmp_path / "prices.csv", EVENTS, tmp_path / "out")
+    assert "ALPHA.AT" not in result["portfolio_banks"]
+    assert result["events_per_asset"]["BANKS"] == 39
+    assert 0 < result["events_per_asset"]["ALPHA.AT"] < 39
